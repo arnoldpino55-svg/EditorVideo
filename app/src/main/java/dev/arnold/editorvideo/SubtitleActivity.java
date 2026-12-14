@@ -150,7 +150,7 @@ public class SubtitleActivity extends ToolActivity {
         List<Srt.Cue> cues = Srt.parse(edit.getText().toString());
         if (cues.isEmpty()) { Ui.toast(this, "No hay subtítulos todavía"); return; }
         setBusy(true);
-        bar.showProgress(0);
+        bar.setProgress(0);
         SubtitleOverlay ov = new SubtitleOverlay(cues, video.displayW(), video.displayH());
         EditedMediaItem item = new EditedMediaItem.Builder(MediaItem.fromUri(video.uri))
                 .setEffects(new Effects(ImmutableList.<AudioProcessor>of(),

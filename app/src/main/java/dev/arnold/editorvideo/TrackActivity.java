@@ -78,7 +78,7 @@ public class TrackActivity extends ToolActivity {
             try {
                 ZoomTracker zt = ZoomTracker.analyze(this, v, box, z, smooth, p -> showProgress(p));
                 runOnUiThread(() -> {
-                    bar.showProgress(0);
+                    bar.setProgress(0);
                     status.setText("Paso 2 de 2: creando video con zoom…");
                     EditedMediaItem item = new EditedMediaItem.Builder(MediaItem.fromUri(v.uri))
                             .setEffects(new Effects(ImmutableList.<AudioProcessor>of(),

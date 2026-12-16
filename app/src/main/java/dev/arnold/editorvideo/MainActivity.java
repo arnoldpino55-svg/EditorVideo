@@ -16,6 +16,7 @@ public class MainActivity extends Activity {
         add(root, "🎥  Estabilizador", "Quita los temblores del video (se recorta un poco el borde).", StabilizeActivity.class);
         add(root, "🎯  Seguimiento con zoom", "Marca a una persona u objeto y la cámara la sigue con zoom suave.", TrackActivity.class);
         add(root, "💬  Subtítulos automáticos", "Reconoce la voz en el celular, edita el texto y quémalo en el video o guarda .srt.", SubtitleActivity.class);
+        add(root, "🎵  Música / Cambiar audio", "Ponle música a un video y silencia el sonido original.", MusicActivity.class);
         root.addView(Ui.text(this, "Los videos se guardan en Galería › Movies/EditorVideo", 13));
         Ui.scroll(this, root);
     }

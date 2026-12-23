@@ -1,75 +1,81 @@
 package dev.arnold.editorvideo;
 
 import androidx.media3.common.audio.AudioProcessor;
-import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.common.C;
 import androidx.media3.common.audio.BaseAudioProcessor;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
-/** Aplica el volumen de la música y, si se pide, un desvanecimiento al final del video. */
+/** Aplica volumen, desvanecimiento final y aparición suave al inicio. */
 final class MusicGainProcessor extends BaseAudioProcessor {
-    private final float gain;
-    private final boolean fade;
-    private final long totalUs;
-    private final long fadeUs;
-    private long framesDone;
+private final float gain;
+private final boolean fadeOut;
+private final boolean fadeIn;
+private final long totalUs;
+private final long fadeOutUs;
+private final long fadeInUs;
+private long framesDone;
 
-    MusicGainProcessor(float gain, boolean fade, long totalUs, long fadeUs) {
-        this.gain = gain;
-        this.fade = fade;
-        this.totalUs = totalUs;
-        this.fadeUs = fadeUs;
-    }
+MusicGainProcessor(float gain, boolean fadeOut, boolean fadeIn, long totalUs, long fadeOutUs, long fadeInUs) {
+this.gain = gain;
+this.fadeOut = fadeOut;
+this.fadeIn = fadeIn;
+this.totalUs = totalUs;
+this.fadeOutUs = fadeOutUs;
+this.fadeInUs = fadeInUs;
+}
 
-    private boolean supported() {
-        int e = inputAudioFormat.encoding;
-        return e == C.ENCODING_PCM_16BIT || e == C.ENCODING_PCM_FLOAT;
-    }
+private boolean supported() {
+int e = inputAudioFormat.encoding;
+return e == C.ENCODING_PCM_16BIT || e == C.ENCODING_PCM_FLOAT;
+}
 
-    @Override
-    public boolean isActive() {
-        return super.isActive() && supported() && (gain != 1f || (fade && fadeUs > 0));
-    }
+@Override
+public boolean isActive() {
+return super.isActive() && supported() && (gain != 1f || (fadeOut && fadeOutUs > 0) || (fadeIn && fadeInUs > 0));
+}
 
-    @Override
-    protected void onFlush() {
-        framesDone = 0;
-    }
+@Override
+protected void onFlush() {
+framesDone = 0;
+}
 
-    private float factor(long frameIndex) {
-        float f = gain;
-        if (fade && fadeUs > 0 && totalUs > 0) {
-            long tUs = frameIndex * 1_000_000L / Math.max(1, inputAudioFormat.sampleRate);
-            long left = totalUs - tUs;
-            if (left < fadeUs) f *= Math.max(0f, (float) left / fadeUs);
-        }
-        return f;
-    }
+private float factor(long frameIndex) {
+float f = gain;
+long sr = Math.max(1, inputAudioFormat.sampleRate);
+long tUs = frameIndex * 1_000_000L / sr;
+if (fadeIn && fadeInUs > 0) {
+if (tUs < fadeInUs) f *= Math.max(0f, (float) tUs / fadeInUs);
+}
+if (fadeOut && fadeOutUs > 0 && totalUs > 0) {
+long left = totalUs - tUs;
+if (left < fadeOutUs) f *= Math.max(0f, (float) left / fadeOutUs);
+}
+return f;
+}
 
-    @Override
-    public void queueInput(ByteBuffer in) {
-        int ch = Math.max(1, inputAudioFormat.channelCount);
-        boolean isFloat = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT;
-        int bytes = in.remaining();
-        ByteBuffer out = replaceOutputBuffer(bytes).order(ByteOrder.nativeOrder());
-        ByteBuffer src = in.order(ByteOrder.nativeOrder());
-        int bpf = isFloat ? 4 : 2;
-        int samples = bytes / bpf;
-        for (int i = 0; i < samples; i++) {
-            float f = factor(framesDone + i / ch);
-            if (isFloat) {
-                float v = src.getFloat() * f;
-                out.putFloat(Math.max(-1f, Math.min(1f, v)));
-            } else {
-                int v = Math.round(src.getShort() * f);
-                out.putShort((short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, v)));
-            }
-        }
-        // bytes sobrantes (no deberían existir)
-        while (src.hasRemaining() && out.hasRemaining()) out.put(src.get());
-        framesDone += samples / ch;
-        in.position(in.limit());
-        out.flip();
-    }
+@Override
+public void queueInput(ByteBuffer in) {
+int ch = Math.max(1, inputAudioFormat.channelCount);
+boolean isFloat = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT;
+int bytes = in.remaining();
+ByteBuffer out = replaceOutputBuffer(bytes).order(ByteOrder.nativeOrder());
+ByteBuffer src = in.order(ByteOrder.nativeOrder());
+int bpf = isFloat ? 4 : 2;
+int samples = bytes / bpf;
+for (int i = 0; i < samples; i++) {
+float f = factor(framesDone + i / ch);
+if (isFloat) {
+float v = src.getFloat() * f;
+out.putFloat(Math.max(-1f, Math.min(1f, v)));
+} else {
+int v = Math.round(src.getShort() * f);
+out.putShort((short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, v)));
+}
+}
+while (src.hasRemaining() && out.hasRemaining()) out.put(src.get());
+framesDone += samples / ch;
+in.position(in.limit());
+out.flip();
+}
 }

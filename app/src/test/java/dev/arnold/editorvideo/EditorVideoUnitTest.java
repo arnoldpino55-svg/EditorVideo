@@ -322,4 +322,51 @@ public class EditorVideoUnitTest {
         assertTrue("ty combinado nunca debe fugarse fuera del marco", Math.abs(c[2]) <= maxSafe + 0.0001f);
         assertTrue("rotación segura <= 0.08 rad", Math.abs(c[3]) <= 0.0801f);
     }
+
+    @Test
+    public void testSanitizeMilInitRectSafeBounds() {
+        int[][] sizes = {{270, 480}, {480, 270}, {400, 400}, {32, 48}};
+        int[][] boxes = {
+                {0, 0, 10, 10},
+                {0, 0, 240, 430},
+                {-20, -10, 500, 700},
+                {250, 460, 40, 40},
+                {100, 100, 2, 2},
+                {20, 30, 360, 200}
+        };
+        for (int[] sz : sizes) {
+            int imgW = sz[0], imgH = sz[1];
+            int margin = Math.max(8, Math.round(Math.min(imgW, imgH) * 0.04f));
+            int cap = Math.max(0, Math.min((imgW - 2) / 4, (imgH - 2) / 4));
+            if (margin > cap) margin = cap;
+            for (int[] b : boxes) {
+                int[] r = ZoomTracker.sanitizeMilInitRect(b[0], b[1], b[2], b[3], imgW, imgH);
+                assertTrue("w > 0", r[2] > 0);
+                assertTrue("h > 0", r[3] > 0);
+                assertTrue("x >= 0", r[0] >= 0);
+                assertTrue("y >= 0", r[1] >= 0);
+                assertTrue("inside right", r[0] + r[2] <= imgW);
+                assertTrue("inside bottom", r[1] + r[3] <= imgH);
+                assertTrue("max width 65%", r[2] <= Math.round(imgW * 0.65f) + 1);
+                assertTrue("max height 65%", r[3] <= Math.round(imgH * 0.65f) + 1);
+                if (imgW - 2 * margin >= 16 && imgH - 2 * margin >= 16) {
+                    assertTrue("left margin " + r[0] + " >= " + margin, r[0] >= margin);
+                    assertTrue("top margin", r[1] >= margin);
+                    assertTrue("right margin", r[0] + r[2] <= imgW - margin);
+                    assertTrue("bottom margin", r[1] + r[3] <= imgH - margin);
+                    assertTrue("min size", r[2] >= Math.min(16, Math.round(imgW * 0.65f)));
+                    assertTrue("min size h", r[3] >= Math.min(16, Math.round(imgH * 0.65f)));
+                }
+            }
+        }
+        // Caja expandida 150% que toca bordes también debe quedar segura al sanitizar el objetivo original
+        float[] exp = BoxSelectView.expandNormalizedRect(0.02f, 0.02f, 0.40f, 0.50f, 1.5f);
+        int W = 270, H = 480;
+        int[] safe = ZoomTracker.sanitizeMilInitRect(
+                Math.round(exp[0] * W), Math.round(exp[1] * H),
+                Math.round((exp[2] - exp[0]) * W), Math.round((exp[3] - exp[1]) * H), W, H);
+        assertTrue(safe[2] > 0 && safe[3] > 0);
+        assertTrue(safe[0] >= 0 && safe[1] >= 0);
+        assertTrue(safe[0] + safe[2] <= W && safe[1] + safe[3] <= H);
+    }
 }

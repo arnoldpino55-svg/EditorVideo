@@ -120,7 +120,11 @@ final class Stabilizer {
             } else {
                 double[] step;
                 if (mode == Mode.REFERENCIA && anchorBox != null) {
-                    step = estimateAnchor(prev[0], g, refCenter[0], refCenter[1], refW, refH);
+                    try {
+                        step = estimateAnchor(prev[0], g, refCenter[0], refCenter[1], refW, refH);
+                    } catch (Throwable anchorErr) {
+                        step = null;
+                    }
                     if (step == null) {
                         fbCount[0]++;
                         step = estimateGlobal(prev[0], g);
@@ -270,12 +274,16 @@ final class Stabilizer {
     /** Estima movimiento SOLO dentro/alrededor de la región del punto de referencia usando mediana robusta. */
     private static double[] estimateAnchor(Mat a, Mat b, float cxNorm, float cyNorm, float wNorm, float hNorm) {
         int W = a.cols(), H = a.rows();
-        int rw = Math.max(24, Math.round(wNorm * W * 1.15f));
-        int rh = Math.max(24, Math.round(hNorm * H * 1.15f));
-        int rx = Math.max(0, Math.min(W - rw, Math.round(cxNorm * W - rw / 2f)));
-        int ry = Math.max(0, Math.min(H - rh, Math.round(cyNorm * H - rh / 2f)));
-        rw = Math.min(rw, W - rx);
-        rh = Math.min(rh, H - ry);
+        if (W < 8 || H < 8) return null;
+        int rw = Math.max(8, Math.round(wNorm * W * 1.15f));
+        int rh = Math.max(8, Math.round(hNorm * H * 1.15f));
+        rw = Math.min(rw, W);
+        rh = Math.min(rh, H);
+        int rx = Math.round(cxNorm * W - rw / 2f);
+        int ry = Math.round(cyNorm * H - rh / 2f);
+        rx = Math.max(0, Math.min(W - rw, rx));
+        ry = Math.max(0, Math.min(H - rh, ry));
+        if (rw < 4 || rh < 4 || rx < 0 || ry < 0 || rx + rw > W || ry + rh > H) return null;
 
         Mat mask = Mat.zeros(H, W, CvType.CV_8UC1);
         Mat sub = mask.submat(ry, ry + rh, rx, rx + rw);

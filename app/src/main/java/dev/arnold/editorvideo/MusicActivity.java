@@ -49,11 +49,18 @@ protected void onCreate(Bundle b) {
     LinearLayout root = Ui.col(this);
     root.addView(Ui.text(this, "Música / Cambiar audio", 24));
     root.addView(Ui.text(this, "Ponle música a tu video. Puedes silenciar o mezclar el sonido original.", 14));
-    root.addView(Ui.button(this, "📂 1. Elegir video", v -> pick(REQ_VIDEO)));
+    LinearLayout vRow = Ui.row(this);
+    vRow.addView(Ui.accentButton(this, "🎬 1. Elegir video (Recientes)", 0xFF2ECC71, v -> pickRecent(REQ_VIDEO)),
+            new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    vRow.addView(Ui.chipButton(this, "Carpetas…", 0xFF262D38, 0xFFCFD8DC, v -> pick(REQ_VIDEO)));
+    root.addView(vRow);
     videoLbl = Ui.text(this, "Video: ninguno", 14);
     root.addView(videoLbl);
-    pickAudioBtn = Ui.button(this, "🎵 2. Elegir música o audio", v -> pick(REQ_AUDIO));
-    root.addView(pickAudioBtn);
+    LinearLayout aRow = Ui.row(this);
+    pickAudioBtn = Ui.accentButton(this, "🎵 2. Elegir música (Recientes)", 0xFF1E88E5, v -> pickRecent(REQ_AUDIO));
+    aRow.addView(pickAudioBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    aRow.addView(Ui.chipButton(this, "Carpetas…", 0xFF262D38, 0xFFCFD8DC, v -> pick(REQ_AUDIO)));
+    root.addView(aRow);
     audioLbl = Ui.text(this, "Música: ninguna", 14);
     root.addView(audioLbl);
 
@@ -156,6 +163,14 @@ private void nudge(long d) {
     offsetMs = offsetBar.getProgress() * 100L;
     offsetLbl.setText("Empezar la música desde: " + String.format(Locale.US, "%.1f", offsetMs / 1000f) + " s");
     stopPreview();
+}
+
+private void pickRecent(int req) {
+    if (busy) return;
+    Intent i = new Intent(this, RecentMediaPickerActivity.class);
+    i.putExtra(RecentMediaPickerActivity.EXTRA_MODE,
+            req == REQ_VIDEO ? RecentMediaPickerActivity.MODE_SINGLE_VIDEO : RecentMediaPickerActivity.MODE_SINGLE_AUDIO);
+    startActivityForResult(i, req);
 }
 
 private void pick(int req) {

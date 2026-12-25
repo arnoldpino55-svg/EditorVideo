@@ -247,4 +247,35 @@ static Uri saveText(Context c, String name, String mime, String text) throws Exc
 }
 
 
+
+    static Uri saveImageToGallery(Context c, android.graphics.Bitmap bmp, String prefix) throws Exception {
+        String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.Images.Media.DISPLAY_NAME, prefix + "_" + stamp + ".jpg");
+        v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+        v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/EditorVideo");
+        v.put(MediaStore.Images.Media.IS_PENDING, 1);
+        ContentResolver cr = c.getContentResolver();
+        Uri u = cr.insert(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
+        if (u == null) throw new Exception("MediaStore");
+        try (OutputStream os = cr.openOutputStream(u)) {
+            if (os == null) throw new Exception("No se pudo abrir el archivo de salida");
+            if (!bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 94, os)) {
+                throw new Exception("No se pudo guardar la imagen");
+            }
+        }
+        ContentValues done = new ContentValues();
+        done.put(MediaStore.Images.Media.IS_PENDING, 0);
+        cr.update(u, done, null, null);
+        return u;
+    }
+
+    static float estimateExportMb(long durationMs, int width, int height) {
+        double seconds = Math.max(0.5, durationMs / 1000.0);
+        double pixels = Math.max(1.0, (double) width * height);
+        // Estimación orientativa H.264 + AAC: ~6 Mbps para 1080p, escalado por píxeles
+        double mbps = 6.0 * (pixels / (1920.0 * 1080.0));
+        mbps = Math.max(1.2, Math.min(12.0, mbps));
+        return (float) ((seconds * mbps) / 8.0);
+    }
 }

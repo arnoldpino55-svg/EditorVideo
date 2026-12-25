@@ -8,8 +8,8 @@ android {
         applicationId = "dev.arnold.editorvideo"
         minSdk = 29
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.2-musica"
+        versionCode = 3
+        versionName = "1.0-inshot"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     externalNativeBuild {
@@ -35,4 +35,13 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:" + media3)
     implementation("androidx.media3:media3-ui:" + media3)
     implementation("org.opencv:opencv:4.10.0")
+
+    // ML Kit: Traducción offline JP/EN -> ES, detección de idioma y OCR en pantalla (unbundled via Play Services)
+    implementation("com.google.mlkit:translate:17.0.3")
+    implementation("com.google.mlkit:language-id:17.0.6")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-japanese:16.0.1")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

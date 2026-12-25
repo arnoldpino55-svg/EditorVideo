@@ -8,8 +8,8 @@ android {
         applicationId = "dev.arnold.editorvideo"
         minSdk = 29
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.0-inshot"
+        versionCode = 4
+        versionName = "1.1-estab-track"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     externalNativeBuild {

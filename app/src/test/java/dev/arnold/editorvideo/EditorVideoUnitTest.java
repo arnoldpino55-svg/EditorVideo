@@ -217,4 +217,109 @@ public class EditorVideoUnitTest {
         assertEquals("こんにちは\nHola", parsed.get(0).text);
         assertEquals(4000L, parsed.get(1).start);
     }
+
+    @Test
+    public void testStabilizerSixTiersAndGaussianSmoother() {
+        float prevCrop = -1f;
+        float prevScale = 0f;
+        for (int t = 0; t <= 6; t++) {
+            Stabilizer.Config cfg = Stabilizer.Config.fromTier(t);
+            assertTrue("Crop debe crecer estrictamente en nivel " + t, cfg.cropFrac > prevCrop);
+            assertTrue("Scale debe crecer estrictamente en nivel " + t, cfg.scale >= prevScale);
+            assertTrue("Crop seguro <= 35%", cfg.cropFrac <= 0.351f);
+            prevCrop = cfg.cropFrac;
+            prevScale = cfg.scale;
+        }
+        assertEquals(0, Stabilizer.Config.fromTier(0).cropPercent());
+        assertEquals(8, Stabilizer.Config.fromTier(1).cropPercent());
+        assertEquals(35, Stabilizer.Config.fromTier(6).cropPercent());
+
+        // Slider fino 0..100 monotónico
+        float lastCrop = -1f;
+        for (int f = 0; f <= 100; f += 5) {
+            Stabilizer.Config c = Stabilizer.Config.fromFineIntensity(f);
+            assertTrue(c.cropFrac >= lastCrop - 0.0001f);
+            lastCrop = c.cropFrac;
+        }
+
+        // Suavizado gaussiano reduce varianza de jitter y limpia NaN/Infinity
+        int n = 60;
+        double[] raw = new double[n];
+        for (int i = 0; i < n; i++) {
+            raw[i] = (i % 2 == 0 ? 10.0 : -10.0) + i * 0.2;
+        }
+        raw[15] = Double.NaN;
+        raw[30] = Double.POSITIVE_INFINITY;
+        double[] sm = Stabilizer.smoothGaussian(raw, 8, 2);
+        assertEquals(n, sm.length);
+        double rawVar = 0, smVar = 0;
+        for (int i = 1; i < n; i++) {
+            assertFalse(Double.isNaN(sm[i]));
+            assertFalse(Double.isInfinite(sm[i]));
+            double rPrev = Stabilizer.sanitize(raw[i - 1]);
+            double rCur = Stabilizer.sanitize(raw[i]);
+            rawVar += Math.abs(rCur - rPrev);
+            smVar += Math.abs(sm[i] - sm[i - 1]);
+        }
+        assertTrue("Suavizado gaussiano debe reducir jitter drásticamente", smVar < rawVar * 0.35);
+    }
+
+    @Test
+    public void testStabilizerReferenceLockOnVsSmooth() {
+        int n = 40;
+        double[] X = new double[n], Y = new double[n], A = new double[n];
+        for (int i = 0; i < n; i++) {
+            // Deriva constante + temblor
+            X[i] = i * 1.5 + (i % 2 == 0 ? 2.0 : -2.0);
+            Y[i] = (i % 2 == 0 ? 0.3 : -0.3); // < 0.75 px deadband
+            A[i] = 0.01 * Math.sin(i);
+        }
+        Stabilizer.Config cfg = Stabilizer.Config.fromTier(4);
+        float lim = (1f - 1f / cfg.scale) * 0.90f;
+
+        float[][] lock = Stabilizer.computeCompensation(X, Y, A, 480f, 270f, cfg,
+                Stabilizer.Mode.REFERENCIA, Stabilizer.RefSubMode.LOCK_ON);
+        float[][] smooth = Stabilizer.computeCompensation(X, Y, A, 480f, 270f, cfg,
+                Stabilizer.Mode.REFERENCIA, Stabilizer.RefSubMode.SMOOTH);
+
+        for (int i = 0; i < n; i++) {
+            assertFalse(Float.isNaN(lock[0][i]));
+            assertFalse(Float.isNaN(smooth[0][i]));
+            assertTrue("Lock tx dentro de límite seguro", Math.abs(lock[0][i]) <= lim + 0.0001f);
+            assertTrue("Smooth tx dentro de límite seguro", Math.abs(smooth[0][i]) <= lim + 0.0001f);
+        }
+        // En el último cuadro, Clavar fijo aplica una corrección mucho mayor hacia X[0] que Suave
+        assertTrue("Clavar fijo debe contrarrestar la deriva más fuerte que Suave",
+                Math.abs(lock[0][n - 1]) > Math.abs(smooth[0][n - 1]));
+        // Deadband en Y (<0.75px) mantiene ty en 0
+        assertEquals(0f, lock[1][n / 2], 0.0001f);
+    }
+
+    @Test
+    public void testTrackingAreaExpansion150Percent() {
+        // Caja centrada 0.4..0.6 (ancho 0.2) expandida 150% -> 0.35..0.65 (ancho 0.3)
+        float[] exp = BoxSelectView.expandNormalizedRect(0.4f, 0.4f, 0.6f, 0.6f, 1.5f);
+        assertEquals(0.35f, exp[0], 0.001f);
+        assertEquals(0.35f, exp[1], 0.001f);
+        assertEquals(0.65f, exp[2], 0.001f);
+        assertEquals(0.65f, exp[3], 0.001f);
+
+        // Cerca del borde debe quedar estrictamente dentro de [0, 1]
+        float[] edge = BoxSelectView.expandNormalizedRect(0.02f, 0.85f, 0.22f, 0.99f, 1.5f);
+        assertTrue(edge[0] >= 0f && edge[1] >= 0f);
+        assertTrue(edge[2] <= 1f && edge[3] <= 1f);
+        assertTrue(edge[2] > edge[0] && edge[3] > edge[1]);
+    }
+
+    @Test
+    public void testCombinedStabilizerAndZoomClamping() {
+        // Combinar estabilizador 3 Estable (scale ~1.205) + seguimiento con zoom 2.0x y paneo extremo
+        float[] c = Stabilizer.combineSafeTransform(1.205f, 0.35f, -0.35f, 0.25f, 2.0f, 0.95f, -0.95f);
+        float s = c[0];
+        float maxSafe = (1f - 1f / s) * 0.92f;
+        assertEquals(2.0f, s, 0.001f);
+        assertTrue("tx combinado nunca debe fugarse fuera del marco", Math.abs(c[1]) <= maxSafe + 0.0001f);
+        assertTrue("ty combinado nunca debe fugarse fuera del marco", Math.abs(c[2]) <= maxSafe + 0.0001f);
+        assertTrue("rotación segura <= 0.08 rad", Math.abs(c[3]) <= 0.0801f);
+    }
 }

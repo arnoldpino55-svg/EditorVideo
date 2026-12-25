@@ -77,10 +77,10 @@ public class MainActivity extends Activity {
         toolsHeader.setTypeface(Typeface.DEFAULT_BOLD);
         root.addView(toolsHeader);
 
-        addToolCard(root, "🎥  Estabilizador (4 niveles + %)",
-                "Original, Bajo, Estándar o Más estable con progreso en vivo.", StabilizeActivity.class);
-        addToolCard(root, "🎯  Seguimiento con zoom (Mira 2D + Curvas)",
-                "Marca a una persona u objeto y la cámara la sigue con curvas de suavizado.", TrackActivity.class);
+        addToolCard(root, "🎥  Estabilizador (6 niveles + Punto de referencia)",
+                "Hasta nivel Trípode, slider fino y modo Punto de referencia (Clavar fijo / Suave).", StabilizeActivity.class);
+        addToolCard(root, "🎯  Seguimiento con zoom (Estabilizador + Área 150%)",
+                "Selector amplio 450 dp, margen 150%, estabilizador integrado y curvas de suavizado.", TrackActivity.class);
         addToolCard(root, "💬  Subtítulos y Traductor JP / EN → ES",
                 "Whisper offline, lectura OCR en pantalla, importar .srt y traducción a español.", SubtitleActivity.class);
         addToolCard(root, "🎵  Música / Cambiar audio",

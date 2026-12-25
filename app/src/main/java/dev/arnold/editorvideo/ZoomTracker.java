@@ -36,6 +36,13 @@ static ZoomTracker analyze(Context c, VideoInfo v, RectF box, float zoom, int sm
 static ZoomTracker analyze(Context c, VideoInfo v, RectF box, float zoom, int smooth,
                            float x1, float y1, float x2, float y2,
                            FrameReader.Progress pr) throws Exception {
+    return analyze(c, v, box, 1.0f, zoom, smooth, x1, y1, x2, y2, pr);
+}
+
+static ZoomTracker analyze(Context c, VideoInfo v, RectF rawBox, float areaMarginFactor, float zoom, int smooth,
+                           float x1, float y1, float x2, float y2,
+                           FrameReader.Progress pr) throws Exception {
+    final RectF box = (areaMarginFactor > 1.01f) ? BoxSelectView.expandRectClamped(rawBox, areaMarginFactor) : rawBox;
     final ArrayList<Long> P = new ArrayList<>();
     final ArrayList<float[]> C = new ArrayList<>();
     final ArrayList<float[]> S = new ArrayList<>();
@@ -236,4 +243,9 @@ MatrixTransformation effect() {
 }
 
 
+
+    MatrixTransformation effectWithStabilizer(Stabilizer stab, int W, int H) {
+        if (stab == null) return effect();
+        return Stabilizer.combinedEffect(stab, this, W, H);
+    }
 }
